@@ -1,0 +1,79 @@
+import streamlit as st
+import cv2
+import mediapipe as mp
+import random
+import string
+import numpy as np
+import tempfile
+st.set_page_config(page_title="Hand Gesture CAPTCHA", 
+layout="centered")
+mp_hands = mp.solutions.hands
+mp_draw = mp.solutions.drawing_utils
+def generate_captcha(length=5):
+return ''.join(random.choices(string.ascii_uppercase + 
+string.digits, k=length))
+if "captcha_text" not in st.session_state:
+st.session_state.captcha_text = generate_captcha()
+if "hand_detected" not in st.session_state:
+st.session_state.hand_detected = False
+if "verified" not in st.session_state:
+st.session_state.verified = False
+st.title("🖐️ Hand Gesture Based CAPTCHA Verification")
+# Step 1: Capture using Streamlit camera_input
+st.write("Please capture your hand using the camera below 👇")
+captured_image = st.camera_input("Show your hand and click 'Capture'")
+if captured_image is not None:
+# Save the captured image to a temporary file
+with tempfile.NamedTemporaryFile(delete=False, suffix=".jpg") as 
+temp_file:
+temp_file.write(captured_image.getbuffer())
+image_path = temp_file.name
+# Process the captured image
+image = cv2.imread(image_path)
+rgb_image = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+ with mp_hands.Hands(static_image_mode=True, max_num_hands=1, 
+min_detection_confidence=0.5) as hands:
+results = hands.process(rgb_image)
+ if results.multi_hand_landmarks:
+st.session_state.hand_detected = True
+for hand_landmarks in results.multi_hand_landmarks:
+mp_draw.draw_landmarks(image, hand_landmarks, 
+mp_hands.HAND_CONNECTIONS)
+ st.image(cv2.cvtColor(image, cv2.COLOR_BGR2RGB), 
+caption="🖐 Hand Detected", use_container_width=True)
+ st.success("✅ Hand Detected Successfully!")
+else:
+st.session_state.hand_detected = False
+st.image(cv2.cvtColor(image, cv2.COLOR_BGR2RGB), 
+caption="No Hand Detected", use_container_width=True)
+st.error("❌ No hand detected! Please retake the 
+photo.")
+# Step 2: CAPTCHA verification
+if st.session_state.hand_detected and not st.session_state.verified:
+st.subheader("🔒 CAPTCHA Verification")
+st.markdown(f"### **{st.session_state.captcha_text}**")
+ user_input = st.text_input("Enter the CAPTCHA text")
+ if st.button("Verify"):
+if user_input.strip().upper() == 
+st.session_state.captcha_text:
+st.session_state.verified = True
+st.success("✅ CAPTCHA Verified Successfully!")
+st.switch_page("pages/access_granted.py")
+else:
+st.error("❌ Incorrect CAPTCHA. Please try again.")
+st.session_state.captcha_text = generate_captcha()
+# Step 3: Access granted screen
+if st.session_state.verified:
+st.balloons()
+st.markdown("## 🎉 ACCESS GRANTED")
+st.success("Hand was detected and CAPTCHA verified successfully!")
+FRONTEND CODE
+import streamlit as st
+st.set_page_config(page_title="Access Granted ✅", layout="centered")
+st.markdown("""
+<h1 style='text-align: center; color: green;'>🎉 ACCESS GRANTED 
+🎉</h1>
+<h3 style='text-align: center;'>Hand was detected and CAPTCHA 
+verified successfully!</h3>
+""", unsafe_allow_html=True)
+st.balloons()
